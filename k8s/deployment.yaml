@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wisecow-app
+spec:
+  selector:
+    matchLabels:
+      app: wisecow
+  replicas: 2
+  template:
+    metadata:
+      labels:
+        app: wisecow
+    spec:
+      containers:
+        - name: wisecow-pod
+          image: ghcr.io/rakshithachandana/wisecow:e89fef2
+          ports:
+            - containerPort: 4499
