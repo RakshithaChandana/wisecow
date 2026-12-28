@@ -1,4 +1,5 @@
 FROM debian:bookworm-slim
+LABEL org.opencontainers.image.source="https://github.com/RakshithaChandana/wisecow"
 RUN apt-get update -y && apt-get install fortune-mod cowsay netcat-openbsd -y
 ENV PATH="/usr/games:${PATH}"
 WORKDIR /app
