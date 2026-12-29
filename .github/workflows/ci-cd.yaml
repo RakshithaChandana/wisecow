@@ -10,6 +10,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      image: ${{ steps.push.outputs.image }}
     steps:
       - uses: actions/checkout@v7
       - name: Build image
@@ -28,6 +30,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}  
 
       - name: Image push 
+        id: push
         run: |
           IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA::7}
           docker tag wisecow:test $IMAGE
