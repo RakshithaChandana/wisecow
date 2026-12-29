@@ -32,3 +32,42 @@ jobs:
           IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA::7}
           docker tag wisecow:test $IMAGE
           docker push $IMAGE
+          echo "image=$IMAGE" >> $GITHUB_OUTPUT
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+      
+      - name: Install Traefik
+        run: |
+          helm repo add traefik https://traefik.github.io/charts
+          helm repo update
+          helm install traefik traefik/traefik -n traefik --create-namespace
+          kubectl -n traefik rollout status deployment/traefik --timeout=180s
+
+      - name: Create TLS secret
+        run: |
+          openssl req -x509 -nodes -newkey rsa:2048 -days 1 \
+            -keyout tls.key -out tls.crt \
+            -subj "/CN=wisecow.local" \
+            -addext "subjectAltName=DNS:wisecow.local"
+          kubectl create secret tls wisecow-tls --cert=tls.crt --key=tls.key
+
+      - name: Deploy new image
+        run: |
+          sed -i "s|image: .*|image: ${{ needs.build-and-push.outputs.image }}|" k8s/deployment.yaml
+          kubectl apply -f k8s/
+          kubectl rollout status -f k8s/deployment.yaml --timeout=120s
+          kubectl get pods,svc,ingress
+
+      - name: Test HTTPS
+        run: |
+          kubectl -n traefik port-forward svc/traefik 8443:443 &
+          sleep 5
+          curl -f --retry 10 --retry-delay 3 --retry-all-errors \
+            --cacert tls.crt --resolve wisecow.local:8443:127.0.0.1 \
+            https://wisecow.local:8443/
+  
